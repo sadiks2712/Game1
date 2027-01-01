@@ -41,11 +41,7 @@ function randomChoice<T>(arr: readonly T[]): T {
   return arr[Math.floor(Math.random() * arr.length)];
 }
 
-function pickTallObstacle(worldId: WorldId, mode: GameMode): ObstacleKind {
-  if (mode === 'endless') {
-    const pool: ObstacleKind[] = ['snowman', 'tree', 'ice_block'];
-    return randomChoice(pool);
-  }
+function pickTallObstacle(worldId: WorldId): ObstacleKind {
   switch (worldId) {
     case 1:
       return Math.random() < 0.55 ? 'snowman' : 'tree';
@@ -71,8 +67,8 @@ export function generateWave(
       ? Math.min(1, distance / 1800)
       : (worldId - 1) / 3;
 
-  const canUseIce = mode === 'endless' ? distance > 180 : worldId >= 2;
-  const canUseMoving = mode === 'endless' ? distance > 420 : worldId >= 3;
+  const canUseIce = worldId >= 2 || (mode === 'endless' && distance > 180);
+  const canUseMoving = worldId >= 3 || (mode === 'endless' && distance > 420);
 
   const roll = Math.random();
   const obstacles: SpawnObstacleSpec[] = [];
@@ -155,7 +151,7 @@ export function generateWave(
         obstacles.push({
           lane,
           zOffset: 0,
-          kind: canUseIce ? pickTallObstacle(worldId, mode) : 'snowman',
+          kind: canUseIce ? pickTallObstacle(worldId) : 'snowman',
         });
       }
     }
@@ -186,7 +182,7 @@ export function generateWave(
           kind:
             Math.random() < 0.35
               ? 'wood_barrier'
-              : pickTallObstacle(worldId, mode),
+              : pickTallObstacle(worldId),
         });
       }
     });
@@ -200,7 +196,7 @@ export function generateWave(
           kind:
             Math.random() < 0.4
               ? 'frost_arch'
-              : pickTallObstacle(worldId, mode),
+              : pickTallObstacle(worldId),
         });
       }
     });
@@ -240,7 +236,7 @@ export function generateWave(
       obstacles.push({
         lane,
         zOffset: 0,
-        kind: pickTallObstacle(worldId, mode),
+        kind: pickTallObstacle(worldId),
       });
     }
   });

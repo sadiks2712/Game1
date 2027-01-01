@@ -52,27 +52,28 @@ export function FollowCamera({ engine, isMenuView = false }: FollowCameraProps) 
       return;
     }
 
-    // Gameplay third-person follow camera clamped safely inside track corridor
-    const clampedX = THREE.MathUtils.clamp(s.x * 0.54, -2.5, 2.5);
+    // Gameplay third-person follow camera matching reference composition:
+    // centered foreground sleigh, 3 clear lanes converging toward distant horizon
+    const clampedX = THREE.MathUtils.clamp(s.x * 0.56, -2.4, 2.4);
     const shakeMag = s.cameraShake * 0.24;
     const shakeX = shakeMag > 0.002 ? Math.sin(t * 58) * shakeMag : 0;
     const shakeY = shakeMag > 0.002 ? Math.cos(t * 47) * shakeMag * 0.7 : 0;
 
     const targetCamX = clampedX + shakeX;
-    const targetCamY = 4.35 + s.y * 0.44 + shakeY;
-    const targetCamZ = isSpeedBoost ? 9.4 : 8.4;
+    const targetCamY = 3.7 + s.y * 0.42 + shakeY;
+    const targetCamZ = isSpeedBoost ? 7.6 : 6.7;
 
     cam.position.x = THREE.MathUtils.lerp(cam.position.x, targetCamX, Math.min(1, dt * 8.5));
     cam.position.y = THREE.MathUtils.lerp(cam.position.y, targetCamY, Math.min(1, dt * 8.5));
     cam.position.z = THREE.MathUtils.lerp(cam.position.z, targetCamZ, Math.min(1, dt * 6));
 
-    const targetFov = isSpeedBoost ? 64 : 56;
+    const targetFov = isSpeedBoost ? 64 : 58;
     if (Math.abs(cam.fov - targetFov) > 0.1) {
       cam.fov = THREE.MathUtils.lerp(cam.fov, targetFov, Math.min(1, dt * 5));
       cam.updateProjectionMatrix();
     }
 
-    lookTarget.current.set(s.x * 0.45, 1.45 + s.y * 0.3, -12.5);
+    lookTarget.current.set(s.x * 0.42, 1.48 + s.y * 0.28, -16.5);
     cam.lookAt(lookTarget.current);
   });
 

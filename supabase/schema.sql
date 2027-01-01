@@ -70,3 +70,10 @@ create policy "Users can view own game_sessions"
   on public.game_sessions for select
   to authenticated
   using (auth.uid() = user_id);
+
+-- Explicit PostgreSQL role grants required alongside RLS policies
+grant usage on schema public to anon, authenticated, service_role;
+grant select on public.profiles, public.player_stats to anon, authenticated;
+grant insert, update on public.profiles to authenticated;
+grant select on public.game_sessions to authenticated;
+grant all on public.profiles, public.player_stats, public.game_sessions to service_role;

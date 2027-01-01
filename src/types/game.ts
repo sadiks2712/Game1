@@ -78,6 +78,7 @@ export interface HudSnapshot {
   isInvulnerable: boolean;
   countdownSeconds: number;
   toastMessage: string | null;
+  worldTransitionBanner: { worldId: WorldId; worldName: string; subtitle: string } | null;
 }
 
 export interface RunResults {
@@ -112,9 +113,13 @@ export interface GameSettings {
   masterVolume: number; // 0..1
   musicVolume: number;  // 0..1
   sfxVolume: number;    // 0..1
+  musicEnabled: boolean;
+  sfxEnabled: boolean;
   muted: boolean;
   touchControls: 'auto' | 'always' | 'off';
   graphicsQuality: 'high' | 'balanced';
+  endlessAutoWorldSwitch: boolean;
+  endlessWorldDurationMeters: 500 | 1000 | 1500 | 2000;
 }
 
 export interface LocalRunRecord {

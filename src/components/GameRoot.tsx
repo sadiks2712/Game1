@@ -26,10 +26,12 @@ import type {
   WorldId,
 } from '@/types/game';
 import { GameCanvas } from './three/GameCanvas';
+import { AchievementsModal } from './ui/AchievementsModal';
 import { GameHud } from './ui/GameHud';
 import { IntroCinematic } from './ui/IntroCinematic';
 import { LeaderboardModal } from './ui/LeaderboardModal';
 import { MainMenu } from './ui/MainMenu';
+import { EndlessWorldModal } from './ui/EndlessWorldModal';
 import { CountdownOverlay, PauseOverlay } from './ui/PauseOverlay';
 import { PuzzleModal } from './ui/PuzzleModal';
 import { ResultsScreen } from './ui/ResultsScreen';
@@ -50,7 +52,9 @@ export function GameRoot() {
   const [results, setResults] = useState<RunResults | null>(null);
   const [showSettings, setShowSettings] = useState(false);
   const [showLeaderboard, setShowLeaderboard] = useState(false);
+  const [showAchievements, setShowAchievements] = useState(false);
   const [showIntro, setShowIntro] = useState(false);
+  const [showEndlessSelector, setShowEndlessSelector] = useState(false);
 
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const progressRef = useRef<PlayerProgress>(progress);
@@ -69,14 +73,20 @@ export function GameRoot() {
         loaded.settings.musicVolume,
         loaded.settings.sfxVolume,
         loaded.settings.muted,
-        loaded.settings.masterVolume ?? 0.85
+        loaded.settings.masterVolume ?? 0.85,
+        loaded.settings.musicEnabled ?? true,
+        loaded.settings.sfxEnabled ?? true
+      );
+      engine.updateEndlessOptions(
+        loaded.settings.endlessAutoWorldSwitch ?? true,
+        loaded.settings.endlessWorldDurationMeters ?? 1000
       );
       if (!loaded.seenIntro) {
         setShowIntro(true);
       }
     });
     return () => window.cancelAnimationFrame(rafId);
-  }, []);
+  }, [engine]);
 
   // Unlock Web Audio + start Main Menu theme on first user gesture
   useEffect(() => {
@@ -95,6 +105,13 @@ export function GameRoot() {
       window.removeEventListener('keydown', unlockMenuAudio);
     };
   }, [engine]);
+
+  // Ensure background music & ambience stop cleanly if GameRoot unmounts
+  useEffect(() => {
+    return () => {
+      soundEngine.stopMusic();
+    };
+  }, []);
 
   const submitOnlineScoreIfSignedIn = useCallback(
     async (payload: {
@@ -172,6 +189,9 @@ export function GameRoot() {
           fragmentAwarded: summary.fragmentAwarded,
         });
         setProgress(recorded.next);
+        if (recorded.unlockedNextWorld) {
+          soundEngine.playWorldUnlock();
+        }
 
         const worldCfg = WORLD_CONFIGS[summary.worldId];
         setResults({
@@ -194,10 +214,13 @@ export function GameRoot() {
     });
   }, [engine, submitOnlineScoreIfSignedIn]);
 
-  // Pause automatically when browser tab becomes hidden
+  // Pause automatically when browser tab becomes hidden during play or countdown
   useEffect(() => {
     const handleVisibility = () => {
-      if (document.hidden && engine.phase === 'playing') {
+      if (
+        document.hidden &&
+        (engine.phase === 'playing' || engine.phase === 'countdown')
+      ) {
         engine.pause();
       }
     };
@@ -206,6 +229,15 @@ export function GameRoot() {
       document.removeEventListener('visibilitychange', handleVisibility);
     };
   }, [engine]);
+
+  const handleFinishIntro = useCallback(() => {
+    setShowIntro(false);
+    setProgress((prev) => {
+      const next = { ...prev, seenIntro: true };
+      saveProgress(next);
+      return next;
+    });
+  }, []);
 
   // Keyboard controls (no key-repeat spam, blocked when paused/puzzle/menu)
   useEffect(() => {
@@ -222,8 +254,20 @@ export function GameRoot() {
       }
 
       if (e.key === 'Escape') {
+        if (showIntro) {
+          handleFinishIntro();
+          return;
+        }
+        if (showEndlessSelector) {
+          setShowEndlessSelector(false);
+          return;
+        }
         if (showSettings) {
           setShowSettings(false);
+          return;
+        }
+        if (showAchievements) {
+          setShowAchievements(false);
           return;
         }
         if (showLeaderboard) {
@@ -271,19 +315,25 @@ export function GameRoot() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [engine, showSettings, showLeaderboard]);
+  }, [engine, showIntro, showEndlessSelector, showSettings, showAchievements, showLeaderboard, handleFinishIntro]);
 
   const startRun = useCallback(
     (mode: GameMode, worldId: WorldId) => {
       setResults(null);
       setActivePuzzle(null);
+      setShowEndlessSelector(false);
       setShowSettings(false);
+      setShowAchievements(false);
       setShowLeaderboard(false);
       puzzleManager.resetSession();
       const diff =
         mode === 'endless' ? 'medium' : WORLD_CONFIGS[worldId].puzzleDifficulty;
       puzzleManager.prefetchInBackground(diff);
-      engine.startRun(mode, worldId);
+      engine.startRun(mode, worldId, {
+        autoSwitch: progressRef.current.settings.endlessAutoWorldSwitch ?? true,
+        worldDurationMeters:
+          progressRef.current.settings.endlessWorldDurationMeters ?? 1000,
+      });
     },
     [engine]
   );
@@ -293,7 +343,13 @@ export function GameRoot() {
       next.musicVolume,
       next.sfxVolume,
       next.muted,
-      next.masterVolume ?? 0.85
+      next.masterVolume ?? 0.85,
+      next.musicEnabled ?? true,
+      next.sfxEnabled ?? true
+    );
+    engine.updateEndlessOptions(
+      next.endlessAutoWorldSwitch ?? true,
+      next.endlessWorldDurationMeters ?? 1000
     );
     setProgress((prev) => updateSettingsInProgress(prev, next));
   };
@@ -305,18 +361,13 @@ export function GameRoot() {
     });
   };
 
-  const handleFinishIntro = () => {
-    setShowIntro(false);
-    setProgress((prev) => {
-      const next = { ...prev, seenIntro: true };
-      saveProgress(next);
-      return next;
-    });
-  };
-
-  // Swipe gestures on gameplay canvas
+  // Swipe gestures on gameplay canvas (ignore touches starting on interactive buttons)
   const handleTouchStart = (e: React.TouchEvent) => {
     if (engine.phase !== 'playing') return;
+    if ((e.target as HTMLElement | null)?.closest('button')) {
+      touchStartRef.current = null;
+      return;
+    }
     const t = e.touches[0];
     touchStartRef.current = { x: t.clientX, y: t.clientY };
   };
@@ -346,7 +397,7 @@ export function GameRoot() {
 
   return (
     <div
-      className="relative h-screen w-screen overflow-hidden select-none bg-[#0B1528]"
+      className="relative h-screen w-screen overflow-hidden select-none bg-[#07132D]"
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
     >
@@ -363,7 +414,9 @@ export function GameRoot() {
           selectedWorld={selectedWorld}
           onSelectWorld={setSelectedWorld}
           onStartGame={startRun}
+          onOpenEndlessSelector={() => setShowEndlessSelector(true)}
           onOpenLeaderboard={() => setShowLeaderboard(true)}
+          onOpenAchievements={() => setShowAchievements(true)}
           onOpenSettings={() => setShowSettings(true)}
           onOpenIntro={() => setShowIntro(true)}
           onToggleMute={handleToggleMute}
@@ -390,6 +443,10 @@ export function GameRoot() {
 
       {hud.phase === 'paused' && !showSettings && (
         <PauseOverlay
+          mode={hud.mode}
+          worldId={hud.worldId}
+          score={hud.score}
+          distance={hud.distance}
           onResume={() => engine.resumeWithCountdown()}
           onRestart={() => startRun(hud.mode, hud.worldId)}
           onOpenSettings={() => setShowSettings(true)}
@@ -426,6 +483,7 @@ export function GameRoot() {
       {hud.phase === 'results' && results && (
         <ResultsScreen
           results={results}
+          totalBadgesUnlocked={progress.achievements.length}
           onPlayAgain={() => startRun(results.mode, results.worldId)}
           onNextWorld={(nextId) => {
             setSelectedWorld(nextId);
@@ -438,16 +496,36 @@ export function GameRoot() {
             }
             engine.setPhase('menu');
           }}
+          onOpenAchievements={() => setShowAchievements(true)}
         />
       )}
 
       {showIntro && <IntroCinematic onFinish={handleFinishIntro} />}
+
+      {showEndlessSelector && (
+        <EndlessWorldModal
+          autoSwitch={progress.settings.endlessAutoWorldSwitch ?? true}
+          worldDurationMeters={
+            progress.settings.endlessWorldDurationMeters ?? 1000
+          }
+          highestUnlockedWorld={progress.highestUnlockedWorld}
+          onStartEndless={(startWorldId) => startRun('endless', startWorldId)}
+          onClose={() => setShowEndlessSelector(false)}
+        />
+      )}
 
       {showSettings && (
         <SettingsModal
           settings={progress.settings}
           onChange={handleSettingsChange}
           onClose={() => setShowSettings(false)}
+        />
+      )}
+
+      {showAchievements && (
+        <AchievementsModal
+          progress={progress}
+          onClose={() => setShowAchievements(false)}
         />
       )}
 

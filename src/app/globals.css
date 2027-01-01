@@ -1,8 +1,14 @@
 @import "tailwindcss";
 
 :root {
-  --background: #0b1528;
-  --foreground: #f8fafc;
+  --background: #07132d;
+  --deep-purple: #211039;
+  --card-bg: #171b3b;
+  --gold: #ffc94a;
+  --christmas-red: #d7193f;
+  --emerald-green: #008f62;
+  --foreground: #f5f7ff;
+  --neon-purple: #a855f7;
 }
 
 @theme inline {
@@ -14,9 +20,157 @@
 
 html,
 body {
-  background: #0b1528;
-  color: #f8fafc;
+  background: #07132d;
+  color: #f5f7ff;
   font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
   touch-action: manipulation;
   overscroll-behavior: none;
+}
+
+/* Custom subtle winter scrollbars inside modals */
+.winter-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.winter-scroll::-webkit-scrollbar-track {
+  background: rgba(7, 19, 45, 0.45);
+  border-radius: 9999px;
+}
+.winter-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 201, 74, 0.35);
+  border-radius: 9999px;
+}
+.winter-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 201, 74, 0.6);
+}
+
+@keyframes snowfall-drift {
+  0% {
+    transform: translate3d(0, -12px, 0);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.85;
+  }
+  85% {
+    opacity: 0.75;
+  }
+  100% {
+    transform: translate3d(18px, 102vh, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes modal-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes modal-card-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes card-rise-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes celebrate-float {
+  0% {
+    transform: translate3d(0, 12px, 0) scale(0.75) rotate(0deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.95;
+  }
+  80% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translate3d(14px, -78px, 0) scale(1.08) rotate(35deg);
+    opacity: 0;
+  }
+}
+
+@keyframes shimmer-sweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+@keyframes gold-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 24px rgba(255, 201, 74, 0.25), 0 18px 50px rgba(4, 6, 22, 0.85);
+  }
+  50% {
+    box-shadow: 0 0 36px rgba(255, 201, 74, 0.45), 0 18px 50px rgba(4, 6, 22, 0.85);
+  }
+}
+
+.animate-snowfall {
+  animation: snowfall-drift linear infinite;
+}
+
+.animate-modal-backdrop {
+  animation: modal-backdrop-in 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-modal-card {
+  animation: modal-card-in 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-card-rise {
+  animation: card-rise-in 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-celebrate-float {
+  animation: celebrate-float 3.4s ease-out infinite;
+}
+
+.animate-shimmer {
+  animation: shimmer-sweep 2.1s ease-in-out infinite;
+}
+
+.animate-gold-pulse {
+  animation: gold-pulse 3.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-snowfall,
+  .animate-modal-backdrop,
+  .animate-modal-card,
+  .animate-card-rise,
+  .animate-celebrate-float,
+  .animate-shimmer,
+  .animate-gold-pulse,
+  .animate-spin,
+  .animate-pulse,
+  .animate-bounce {
+    animation: none !important;
+  }
+
+  * {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
 }

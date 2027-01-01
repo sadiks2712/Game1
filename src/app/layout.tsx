@@ -23,7 +23,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 1,
   userScalable: false,
-  themeColor: "#0B1528",
+  themeColor: "#07132D",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -32,7 +32,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full overflow-hidden bg-[#0B1528] text-[#F8FAFC]">
+      <body className="min-h-full overflow-hidden bg-[#07132D] text-[#F5F7FF]">
         {children}
       </body>
     </html>

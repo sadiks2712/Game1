@@ -134,7 +134,7 @@ export function SantaSleigh({ speedBoostActive = false }: SantaSleighProps) {
         </mesh>
       </group>
 
-      {/* High Backrest */}
+      {/* High Backrest with Golden Snowflake Emblem & Side Lanterns */}
       <mesh position={[0, 0.88, 1.06]} rotation={[-0.18, 0, 0]} castShadow>
         <boxGeometry args={[1.34, 0.86, 0.14]} />
         <meshStandardMaterial
@@ -143,10 +143,42 @@ export function SantaSleigh({ speedBoostActive = false }: SantaSleighProps) {
           roughness={0.4}
         />
       </mesh>
+      <mesh position={[0, 0.88, 1.14]} rotation={[-0.18, 0, 0]}>
+        <planeGeometry args={[0.92, 0.68]} />
+        <meshStandardMaterial
+          map={textures.snowflakeEmblem}
+          emissive="#F59E0B"
+          emissiveIntensity={0.28}
+          roughness={0.35}
+          metalness={0.25}
+        />
+      </mesh>
       <mesh position={[0, 1.31, 1.14]} rotation={[-0.18, 0, 0]}>
-        <boxGeometry args={[1.42, 0.09, 0.18]} />
+        <boxGeometry args={[1.44, 0.1, 0.18]} />
         <meshStandardMaterial color="#F5B82E" metalness={0.85} roughness={0.2} />
       </mesh>
+
+      {/* Twin Rear Corner Glowing Sleigh Lanterns */}
+      {[-0.74, 0.74].map((lx) => (
+        <group key={`rear-lantern-${lx}`} position={[lx, 1.06, 1.06]}>
+          <mesh position={[0, -0.14, 0]}>
+            <cylinderGeometry args={[0.04, 0.04, 0.18, 8]} />
+            <meshStandardMaterial color="#D97706" metalness={0.8} roughness={0.25} />
+          </mesh>
+          <mesh>
+            <cylinderGeometry args={[0.1, 0.09, 0.22, 8]} />
+            <meshStandardMaterial
+              color="#FEF08A"
+              emissive="#F59E0B"
+              emissiveIntensity={2.0}
+            />
+          </mesh>
+          <mesh position={[0, 0.14, 0]}>
+            <coneGeometry args={[0.13, 0.1, 8]} />
+            <meshStandardMaterial color="#F5B82E" metalness={0.85} roughness={0.25} />
+          </mesh>
+        </group>
+      ))}
 
       {/* Emerald Velvet Seat Cushion */}
       <mesh position={[0, 0.5, 0.18]} castShadow>

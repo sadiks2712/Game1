@@ -1,11 +1,12 @@
 import {
   ENDLESS_CONFIG,
+  getEndlessWorldForDistance,
   LANE_POSITIONS,
   PHYSICS_CONFIG,
   SCORE_CONFIG,
   WORLD_CONFIGS,
 } from '@/config/gameConfig';
-import { soundEngine } from '@/lib/audio/soundEngine';
+import { type MusicTheme, soundEngine } from '@/lib/audio/soundEngine';
 import { generateWave, laneToX } from '@/lib/engine/spawner';
 import type {
   ActivePowerUpState,
@@ -58,6 +59,7 @@ export interface SantaRuntimeState {
   vy: number;
   isJumping: boolean;
   isSliding: boolean;
+  pendingSlide: boolean;
   slideTimer: number;
   invulnTimer: number;
   runCycle: number;
@@ -98,6 +100,7 @@ export class SantaGameEngine {
     vy: 0,
     isJumping: false,
     isSliding: false,
+    pendingSlide: false,
     slideTimer: 0,
     invulnTimer: 0,
     runCycle: 0,
@@ -139,6 +142,17 @@ export class SantaGameEngine {
   private hudEmitAccumulator = 0;
   private callbacks: EngineCallbacks | null = null;
 
+  public startingWorldId: WorldId = 1;
+  private endlessAutoSwitch = true;
+  private endlessWorldDurationMeters = 1000;
+  private lastEndlessWorldStep = 0;
+  private worldTransitionTimer = 0;
+  public worldTransitionBanner: {
+    worldId: WorldId;
+    worldName: string;
+    subtitle: string;
+  } | null = null;
+
   constructor() {
     for (let i = 0; i < OBSTACLE_POOL_SIZE; i++) {
       this.obstacles.push({
@@ -168,9 +182,20 @@ export class SantaGameEngine {
     this.callbacks = callbacks;
   }
 
-  public startRun(mode: GameMode, worldId: WorldId): void {
+  public startRun(
+    mode: GameMode,
+    worldId: WorldId,
+    endlessOptions?: { autoSwitch?: boolean; worldDurationMeters?: number }
+  ): void {
     this.mode = mode;
     this.worldId = worldId;
+    this.startingWorldId = worldId;
+    this.endlessAutoSwitch = endlessOptions?.autoSwitch ?? this.endlessAutoSwitch;
+    this.endlessWorldDurationMeters =
+      endlessOptions?.worldDurationMeters ?? this.endlessWorldDurationMeters;
+    this.lastEndlessWorldStep = 0;
+    this.worldTransitionTimer = 0;
+    this.worldTransitionBanner = null;
     this.phase = 'playing';
 
     this.santa = {
@@ -180,6 +205,7 @@ export class SantaGameEngine {
       vy: 0,
       isJumping: false,
       isSliding: false,
+      pendingSlide: false,
       slideTimer: 0,
       invulnTimer: 0,
       runCycle: 0,
@@ -234,17 +260,28 @@ export class SantaGameEngine {
 
     soundEngine.unlock();
     soundEngine.startAmbience(worldId);
-    soundEngine.startMusic(
-      mode === 'endless'
-        ? 'endless'
-        : (`story_${worldId}` as 'story_1' | 'story_2' | 'story_3' | 'story_4')
-    );
+    soundEngine.startMusic(`story_${worldId}` as MusicTheme);
     this.emitHud();
+  }
+
+  public updateEndlessOptions(
+    autoSwitch: boolean,
+    worldDurationMeters: number
+  ): void {
+    this.endlessAutoSwitch = autoSwitch;
+    this.endlessWorldDurationMeters = Math.max(250, worldDurationMeters);
+    if (this.mode === 'endless' && this.endlessWorldDurationMeters > 0) {
+      // Align step index cleanly so changing duration mid-run does not trigger stale jumps
+      this.lastEndlessWorldStep = Math.floor(
+        this.distance / this.endlessWorldDurationMeters
+      );
+    }
   }
 
   public setPhase(phase: GamePhase): void {
     this.phase = phase;
     if (phase === 'menu') {
+      soundEngine.setPaused(false);
       soundEngine.startMusic('menu');
       soundEngine.stopAmbience();
     } else if (phase === 'results') {
@@ -256,6 +293,8 @@ export class SantaGameEngine {
   public pause(): void {
     if (this.phase === 'playing' || this.phase === 'countdown') {
       this.phase = 'paused';
+      soundEngine.setPaused(true);
+      soundEngine.playPause();
       this.emitHud();
     }
   }
@@ -265,6 +304,8 @@ export class SantaGameEngine {
       this.phase = 'countdown';
       this.countdownTimer = PHYSICS_CONFIG.countdownSeconds;
       this.lastCountdownBeep = Math.ceil(this.countdownTimer);
+      soundEngine.setPaused(false);
+      soundEngine.playResume();
       soundEngine.playCountdownTick();
       this.emitHud();
     }
@@ -291,6 +332,7 @@ export class SantaGameEngine {
     if (!this.santa.isJumping) {
       this.santa.isJumping = true;
       this.santa.isSliding = false;
+      this.santa.pendingSlide = false;
       this.santa.slideTimer = 0;
       this.santa.vy = PHYSICS_CONFIG.jumpVelocity;
       soundEngine.playJump();
@@ -300,13 +342,17 @@ export class SantaGameEngine {
   public slide(): void {
     if (this.phase !== 'playing') return;
     if (this.santa.isJumping) {
-      // Fast-fall into a slide
-      this.santa.vy = Math.min(this.santa.vy, -18);
+      // Fast-fall and queue full ground slide upon landing
+      this.santa.vy = Math.min(this.santa.vy, -20);
+      this.santa.pendingSlide = true;
+      return;
     }
     if (!this.santa.isSliding) {
       this.santa.isSliding = true;
       this.santa.slideTimer = PHYSICS_CONFIG.slideDuration;
       soundEngine.playSlide();
+    } else if (this.santa.slideTimer < 0.25) {
+      this.santa.slideTimer = PHYSICS_CONFIG.slideDuration;
     }
   }
 
@@ -353,12 +399,12 @@ export class SantaGameEngine {
     } else {
       this.showToast('Keep running! Next bonus at +1,000m');
     }
-    soundEngine.setMusicTheme('endless');
+    soundEngine.setMusicTheme(`story_${this.worldId}` as MusicTheme);
     this.resumeWithCountdown();
   }
 
   public skipEndlessBonusPuzzle(): void {
-    soundEngine.setMusicTheme('endless');
+    soundEngine.setMusicTheme(`story_${this.worldId}` as MusicTheme);
     this.resumeWithCountdown();
   }
 
@@ -398,6 +444,14 @@ export class SantaGameEngine {
       }
     }
 
+    if (this.worldTransitionTimer > 0) {
+      this.worldTransitionTimer -= dt;
+      if (this.worldTransitionTimer <= 0) {
+        this.worldTransitionTimer = 0;
+        this.worldTransitionBanner = null;
+      }
+    }
+
     // Update power-up timers
     for (const key of POWERUPS) {
       if (this.powerUpTimers[key] > 0) {
@@ -429,6 +483,40 @@ export class SantaGameEngine {
     this.distance += travel;
     this.worldOffset += travel;
 
+    // Automatic distance-based world switching in Endless Rush
+    if (
+      this.mode === 'endless' &&
+      this.endlessAutoSwitch &&
+      this.endlessWorldDurationMeters > 0
+    ) {
+      const stepIndex = Math.floor(
+        this.distance / this.endlessWorldDurationMeters
+      );
+      if (stepIndex > this.lastEndlessWorldStep) {
+        this.lastEndlessWorldStep = stepIndex;
+        const nextWorld = getEndlessWorldForDistance(
+          this.startingWorldId,
+          this.distance,
+          this.endlessWorldDurationMeters,
+          true
+        );
+        if (nextWorld !== this.worldId) {
+          this.worldId = nextWorld;
+          const cfg = WORLD_CONFIGS[nextWorld];
+          this.worldTransitionTimer = 2.6;
+          this.worldTransitionBanner = {
+            worldId: nextWorld,
+            worldName: cfg.name,
+            subtitle: cfg.subtitle,
+          };
+          soundEngine.startAmbience(nextWorld);
+          soundEngine.startMusic(`story_${nextWorld}` as MusicTheme);
+          soundEngine.playWorldUnlock();
+          this.emitHud();
+        }
+      }
+    }
+
     // Santa lane interpolation & lean
     const targetX = LANE_POSITIONS[this.santa.targetLane];
     const diffX = targetX - this.santa.x;
@@ -445,7 +533,14 @@ export class SantaGameEngine {
         this.santa.isJumping = false;
         this.santa.justLandedTimer = 0.22;
         this.santa.cameraShake = Math.max(this.santa.cameraShake, 0.14);
-        soundEngine.playLand();
+        if (this.santa.pendingSlide) {
+          this.santa.pendingSlide = false;
+          this.santa.isSliding = true;
+          this.santa.slideTimer = PHYSICS_CONFIG.slideDuration;
+          soundEngine.playSlide();
+        } else {
+          soundEngine.playLand();
+        }
       }
     }
 
@@ -649,10 +744,13 @@ export class SantaGameEngine {
 
     if (this.lives <= 0) {
       this.lives = 0;
+      this.santa.isSliding = false;
+      this.santa.pendingSlide = false;
       this.wonLastRun = false;
       this.phase = 'results';
       soundEngine.stopAmbience();
       soundEngine.setMusicTheme('game_over');
+      soundEngine.playGameOver();
       this.emitHud();
       this.callbacks?.onGameOver({
         mode: this.mode,
@@ -815,6 +913,7 @@ export class SantaGameEngine {
         this.santa.invulnTimer > 0 || this.powerUpTimers.speed > 0,
       countdownSeconds: Math.ceil(this.countdownTimer),
       toastMessage: this.toastMessage,
+      worldTransitionBanner: this.worldTransitionBanner,
     };
   }
 

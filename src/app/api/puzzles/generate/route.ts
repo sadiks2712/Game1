@@ -15,6 +15,13 @@ const RATE_LIMIT_MAX_REQUESTS = 20;
 
 function checkRateLimit(ip: string): boolean {
   const now = Date.now();
+  if (ipHits.size > 500) {
+    for (const [key, list] of ipHits.entries()) {
+      const fresh = list.filter((t) => now - t < RATE_LIMIT_WINDOW_MS);
+      if (fresh.length === 0) ipHits.delete(key);
+      else ipHits.set(key, fresh);
+    }
+  }
   const timestamps = (ipHits.get(ip) ?? []).filter(
     (t) => now - t < RATE_LIMIT_WINDOW_MS
   );
@@ -222,6 +229,7 @@ export async function POST(req: NextRequest) {
     if (aiCache.length >= MAX_CACHE_SIZE) {
       aiCache.shift();
     }
+    aiCache.push(puzzle);
 
     return NextResponse.json({ puzzle, source: 'gnani' });
   } catch {

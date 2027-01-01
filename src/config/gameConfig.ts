@@ -1,13 +1,16 @@
 import type { AchievementId, GameSettings, WorldId } from '@/types/game';
 
 export const PALETTE = {
-  midnightNavy: '#0B1528',
-  navyPanel: '#12213C',
-  navyBorder: '#243B64',
-  christmasRed: '#C81E2B',
-  emeraldGreen: '#0F7B4F',
-  gold: '#F5B82E',
-  snowWhite: '#F8FAFC',
+  midnightNavy: '#07132D',
+  deepPurple: '#211039',
+  cardBg: '#171B3B',
+  navyPanel: '#171B3B',
+  navyBorder: '#3B366B',
+  christmasRed: '#D7193F',
+  emeraldGreen: '#008F62',
+  gold: '#FFC94A',
+  snowWhite: '#F5F7FF',
+  neonPurple: '#A855F7',
   iceBlue: '#7DD3FC',
 } as const;
 
@@ -77,12 +80,12 @@ export const WORLD_CONFIGS: Record<WorldId, WorldConfig> = {
     durationSeconds: 90,
     baseSpeed: 15.0,
     maxSpeed: 19.5,
-    skyColor: '#0B1528',
-    fogColor: '#132444',
-    groundColor: '#E2EDF8',
-    trackColor: '#1B2D4F',
-    laneLineColor: '#F5B82E',
-    accentColor: '#C81E2B',
+    skyColor: '#132A4F',
+    fogColor: '#1C3B6E',
+    groundColor: '#E6F0FA',
+    trackColor: '#FFFFFF',
+    laneLineColor: '#FACC15',
+    accentColor: '#F5B82E',
     clueTitle: 'Clue #1: Glacial Footprints',
     clueText:
       'Crystalline footprints freeze the cobblestones solid—yet no snowman walks with heeled winter boots.',
@@ -98,12 +101,12 @@ export const WORLD_CONFIGS: Record<WorldId, WorldConfig> = {
     durationSeconds: 90,
     baseSpeed: 17.5,
     maxSpeed: 22.5,
-    skyColor: '#091B2C',
-    fogColor: '#10314A',
-    groundColor: '#D2EBFA',
-    trackColor: '#163854',
-    laneLineColor: '#7DD3FC',
-    accentColor: '#0F7B4F',
+    skyColor: '#071B36',
+    fogColor: '#0D2D54',
+    groundColor: '#D6EEFC',
+    trackColor: '#FFFFFF',
+    laneLineColor: '#38BDF8',
+    accentColor: '#22D3EE',
     clueTitle: 'Clue #2: Frosted Crest',
     clueText:
       'An icicle carved with a jagged snowflake monogram points deeper north—signed with a flourish: "J.F."',
@@ -119,12 +122,12 @@ export const WORLD_CONFIGS: Record<WorldId, WorldConfig> = {
     durationSeconds: 90,
     baseSpeed: 19.5,
     maxSpeed: 25.0,
-    skyColor: '#1C102B',
-    fogColor: '#2B1842',
+    skyColor: '#4B1659',
+    fogColor: '#6D206E',
     groundColor: '#FCE7F3',
-    trackColor: '#3B1D4A',
-    laneLineColor: '#F5B82E',
-    accentColor: '#E11D48',
+    trackColor: '#FFFFFF',
+    laneLineColor: '#FDE047',
+    accentColor: '#F472B6',
     clueTitle: 'Clue #3: Echoing Chill',
     clueText:
       'The sugarplum guards heard a cold chuckle: "Warmth and cheer are overrated—winter belongs to frost alone!"',
@@ -140,12 +143,12 @@ export const WORLD_CONFIGS: Record<WorldId, WorldConfig> = {
     durationSeconds: 90,
     baseSpeed: 21.5,
     maxSpeed: 27.5,
-    skyColor: '#070B16',
-    fogColor: '#12182D',
-    groundColor: '#CBD5E1',
-    trackColor: '#161E35',
-    laneLineColor: '#A78BFA',
-    accentColor: '#F5B82E',
+    skyColor: '#0B091E',
+    fogColor: '#251747',
+    groundColor: '#C5C8E0',
+    trackColor: '#FFFFFF',
+    laneLineColor: '#C084FC',
+    accentColor: '#D946EF',
     clueTitle: 'Final Reveal: Jack Frost Unmasked!',
     clueText:
       'At the heart of Shadow Castle, Jack Frost drops the final fragment of Santa’s Magical Gift List. With all four fragments restored, Christmas is saved!',
@@ -195,9 +198,40 @@ export const ACHIEVEMENTS: Record<
 
 export const DEFAULT_SETTINGS: GameSettings = {
   masterVolume: 0.85,
-  musicVolume: 0.48,
-  sfxVolume: 0.72,
+  musicVolume: 0.52,
+  sfxVolume: 0.75,
+  musicEnabled: true,
+  sfxEnabled: true,
   muted: false,
   touchControls: 'auto',
   graphicsQuality: 'high',
+  endlessAutoWorldSwitch: true,
+  endlessWorldDurationMeters: 1000,
 };
+
+export const ENDLESS_WORLD_DURATIONS = [500, 1000, 1500, 2000] as const;
+
+/** Returns the 4-world cyclic order starting from the chosen Endless Rush starting world. */
+export function getEndlessWorldOrder(startWorld: WorldId): WorldId[] {
+  const order: WorldId[] = [];
+  for (let i = 0; i < 4; i++) {
+    const id = (((startWorld - 1 + i) % 4) + 1) as WorldId;
+    order.push(id);
+  }
+  return order;
+}
+
+/** Computes which world should be active at a given Endless Rush distance. */
+export function getEndlessWorldForDistance(
+  startWorld: WorldId,
+  distance: number,
+  durationMeters: number,
+  autoSwitch: boolean
+): WorldId {
+  if (!autoSwitch || durationMeters <= 0) {
+    return startWorld;
+  }
+  const step = Math.max(0, Math.floor(distance / durationMeters));
+  const offset = step % 4;
+  return (((startWorld - 1 + offset) % 4) + 1) as WorldId;
+}
